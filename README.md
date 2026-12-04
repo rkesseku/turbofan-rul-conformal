@@ -159,7 +159,7 @@ ruff check src tests
 turbofan smoke                   # tiny end-to-end run on synthetic engines
 turbofan run-all --data data/raw/cmapss --out docs/results   # full run: 3 seeds + tuning grid (CPU, 2 threads; about 2.5 h on a shared machine)
 turbofan tune --data data/raw/cmapss --out docs/results       # Optuna search for LightGBM + tuned-vs-default test (about 27 min, 4 subsets in parallel)
-python docs/brief/make_figures.py
+Rscript docs/brief/make_figures.R
 quarto render docs/brief/brief.qmd --to typst
 ```
 
