@@ -2,9 +2,21 @@
 
 [![CI](https://github.com/rkesseku/turbofan-rul-conformal/actions/workflows/ci.yml/badge.svg)](https://github.com/rkesseku/turbofan-rul-conformal/actions/workflows/ci.yml)
 
+**The problem.** A maintenance planner wants to service an engine as late as possible without letting it fail in service. A model that says "40 cycles left" does not answer that, because an unbiased estimate is too late about half the time, and an unplanned failure costs far more than a planned visit.
+
+**Headline.** On NASA's C-MAPSS test engines, scheduling maintenance at the model's point estimate let **41% to 57% of engines fail first**. Acting at the calibrated (split-conformal) lower bound cut failures to **4% to 7%**, and a safety margin tuned on held-out engines cut them **below 1%**, at about a quarter of the cost per engine (1.35 to 1.50 against 4.79 to 6.15 planned-visit units, under an illustrative cost model where a failure costs ten planned visits). The calibrated 90% intervals covered 90% to 92% of test engines on every subset.
+
+**Known bar.** Published test RMSE on FD001 to FD004 is 12.61 / 22.36 / 12.64 / 23.31 cycles for a deep CNN (Li, Ding & Sun, 2018) and 12.56 / 22.73 / 12.10 / 22.66 for a GA-tuned LSTM (Listou Ellefsen et al., 2019), both as tabulated by da Costa et al. (2019, arXiv:1907.07480, Table 6). LightGBM here scores 12.33 / 13.12 / 13.89 / 14.71. That is level with them on the single-condition subsets (FD001, FD003) and 8 to 9 cycles lower on the six-condition subsets (FD002, FD004). I have not reproduced the published pipelines, so treat the second gap with caution: preprocessing choices such as per-condition normalization move RMSE by several cycles.
+
+**Read more.** A two-page summary is in [`docs/brief/brief.pdf`](docs/brief/brief.pdf). Methods, all tables and the tuning study are in the [technical report](docs/brief/technical_report.pdf).
+
+## Technical details
+
+### Overview
+
 **Uncertainty-aware predictive maintenance on NASA C-MAPSS.** The project predicts how many cycles a turbofan engine has left (its remaining useful life, RUL). Each prediction comes with a conformal interval that carries a finite-sample coverage guarantee, and the predictions feed maintenance decisions under an explicit cost model.
 
-## Why this exists
+### What a planner needs
 
 Most RUL projects stop at an RMSE table. A maintenance planner needs two more things:
 
@@ -13,7 +25,7 @@ Most RUL projects stop at an RMSE table. A maintenance planner needs two more th
 
 This repo answers both questions on the standard benchmark with the official test sets, and it keeps the evaluation honest. Data are split at the engine level, and calibration engines are never used for training or model selection. Early stopping uses held-out engines rather than random windows. Every test engine contributes exactly one prediction, and RMSE is reported over three training seeds with a bootstrap confidence interval over test engines.
 
-## Data
+### Data
 
 NASA's *Turbofan Engine Degradation Simulation Data Set* (C-MAPSS), described by Saxena, Goebel, Simon and Eklund (2008), contains four subsets:
 
@@ -26,7 +38,7 @@ NASA's *Turbofan Engine Degradation Simulation Data Set* (C-MAPSS), described by
 
 Training engines run to failure. Test engines stop at some earlier point, and `RUL_FD00x.txt` gives their true remaining life. The data comes from the NASA Prognostics Center of Excellence data repository. It is not redistributed here: download it and unzip `CMAPSSData.zip` into `data/raw/cmapss/`.
 
-## Method
+### Method
 
 - **Targets.** RUL is capped at 125 cycles, because early-life degradation is not observable (the usual piecewise-linear convention). Test RMSE is computed against the capped truth, while maintenance costs use the *uncapped* truth.
 - **Split.** Training engines are split 75/25 at the engine level into *fit* and *calibration* sets (split seed 0, fixed for every run). No engine appears in both.
@@ -49,7 +61,7 @@ Training engines run to failure. Test engines stop at some earlier point, and `R
   - Otherwise the cost is 1 (a planned visit) plus 0.01 per cycle of useful life given up.
   - Four policies, all using LightGBM, are compared on the test engines. They trust the point estimate, use the split-conformal lower bound, use the CQR lower bound, or use the point estimate minus a margin *m* tuned on the calibration engines.
 
-## Results
+### Results
 
 All numbers come from one run of `turbofan run-all` (fit/calibration split seed 0 and training seeds 0, 1, 2) and are stored in [`docs/results/metrics.json`](docs/results/metrics.json), together with every seed's value, the tuning grid and the selected rounds and epochs.
 
@@ -97,7 +109,7 @@ Trusting the point estimate costs 2.6–4.4 times as much as the uncertainty-awa
 ![Coverage and width](docs/results/coverage_width.png)
 ![Cost vs margin](docs/results/cost_vs_margin.png)
 
-## Does tuning help?
+### Does tuning help?
 
 The LightGBM recipe above is fixed (learning rate 0.03, 31 leaves, 40 minimum child samples, 0.8 row and column sampling, no L2 penalty). `turbofan tune` tests whether a hyperparameter search does better. It runs one Optuna study (Akiba et al., 2019) per subset, with a TPE sampler (seed 0) and the fixed recipe enqueued as trial 0. Each study runs up to 100 trials over the number of leaves (7–255), learning rate (0.01–0.2), minimum child samples (5–300), row sampling (0.5–1), column sampling (0.3–1) and L2 penalty (0–100), with the number of trees set by early stopping (cap 2000, patience 100). The objective is RMSE on validation engines: the 15% of fit engines that training seed 0 holds out for early stopping. The search trains on the other fit engines. Calibration and test engines are never read during the search, and a unit test checks that corrupting them leaves every trial unchanged. Both recipes then go through the full protocol for the LightGBM point model (seeds 0, 1, 2, with split conformal on the calibration engines) and are scored once on the test engines. Intervals are 95% paired bootstrap intervals for the tuned-minus-default difference, computed over validation engines for the validation column and over test engines (seed-mean difference) for the rest. Results are in [`docs/results/tuning.json`](docs/results/tuning.json) and [`tuning.md`](docs/results/tuning.md).
 
@@ -138,9 +150,9 @@ On every subset, tuning chose a lower learning rate, more trees and a nonzero L2
 
 None of the conclusions change. On FD004 the LSTM's lead over the best boosted model shrinks from 0.63 to 0.37 cycles (14.01 against 14.38), still within about one seed SD, so the LSTM and boosting remain tied. Boosting's lead over the best network on FD003 grows from 2.7 to 3.8 cycles.
 
-A short summary is in [`docs/brief/brief.pdf`](docs/brief/brief.pdf).
+The full write-up is the [technical report](docs/brief/technical_report.pdf).
 
-## Limitations
+### Limitations
 
 - **Three seeds, one split.** The SDs cover training randomness and the choice of early-stopping engines. The fit/calibration split is fixed, and the bootstrap intervals (seed 0) cover test-engine sampling.
 - **Modest network tuning.** The grid has four points and is scored on one seed's held-out engines. The CNN picked the smallest width and the larger learning rate on every subset. That is a corner of the grid, so the search space was not explored exhaustively. The networks are still small and CPU-trained.
@@ -150,7 +162,7 @@ A short summary is in [`docs/brief/brief.pdf`](docs/brief/brief.pdf).
 - **Illustrative costs.** The cost model (failure = 10× a planned visit, 0.01 per wasted cycle) is illustrative. Real fleets would plug in their own numbers.
 - **Simulated data.** C-MAPSS is simulated. Results do not transfer to real engines without re-validation.
 
-## How to run
+### How to run
 
 ```bash
 pip install -e ".[dev]"          # Python 3.10-3.12
@@ -161,15 +173,19 @@ turbofan run-all --data data/raw/cmapss --out docs/results   # full run: 3 seeds
 turbofan tune --data data/raw/cmapss --out docs/results       # Optuna search for LightGBM + tuned-vs-default test (about 27 min, 4 subsets in parallel)
 Rscript docs/brief/make_figures.R
 quarto render docs/brief/brief.qmd --to typst
+quarto render docs/brief/technical_report.qmd --to typst
 ```
 
 Package layout: `data.py` (loading and RUL targets), `preprocess.py` (normalisation, windows, features), `models.py`, `conformal.py`, `metrics.py`, `decision.py`, `pipeline.py`, `tuning.py`, `plots.py`, `synthetic.py`, `cli.py`.
 
-## References
+### References
 
 - A. Saxena, K. Goebel, D. Simon, N. Eklund. *Damage propagation modeling for aircraft engine run-to-failure simulation.* International Conference on Prognostics and Health Management, 2008.
 - Y. Romano, E. Patterson, E. Candès. *Conformalized quantile regression.* NeurIPS, 2019.
 - T. Akiba, S. Sano, T. Yanase, T. Ohta, M. Koyama. *Optuna: A next-generation hyperparameter optimization framework.* KDD, 2019.
+- X. Li, Q. Ding, J.-Q. Sun. *Remaining useful life estimation in prognostics using deep convolution neural networks.* Reliability Engineering & System Safety 172, 1-11, 2018.
+- A. Listou Ellefsen, E. Bjørlykhaug, V. Æsøy, S. Ushakov, H. Zhang. *Remaining useful life predictions for turbofan engine degradation using semi-supervised deep architecture.* Reliability Engineering & System Safety 183, 240-251, 2019.
+- P. R. de O. da Costa, A. Akçay, Y. Zhang, U. Kaymak. *Remaining useful lifetime prediction via deep domain adaptation.* arXiv:1907.07480, 2019.
 
 ## License
 
