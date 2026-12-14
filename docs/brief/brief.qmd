@@ -72,7 +72,7 @@ format:
 #align(center)[
   #set par(justify: false, first-line-indent: 0pt)
   #v(0.1em)
-  #text(size: 16.5pt, weight: "bold")[Service the Engine Before It Fails]
+  #text(size: 16.5pt, weight: "bold")[Servicing Engines Before They Fail]
   #v(0.3em)
   #text(size: 11.5pt, style: "italic")[Remaining-life prediction with calibrated intervals and a maintenance decision rule on NASA C-MAPSS]
   #v(0.7em)
