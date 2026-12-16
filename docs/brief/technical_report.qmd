@@ -170,7 +170,7 @@ The raw quantile model is overconfident. Its "90%" intervals contained the true 
 ![Coverage (left, dashed line = 90% target) and width (right) of each interval method.](figures/coverage_width.png){#fig-cov width=78%}
 
 
-![FD001 test engines sorted by true RUL: LightGBM predictions with CQR 90% intervals. Engines near the 125-cycle cap are hard to tell apart, and the interval widens to match.](figures/intervals_FD001.png){#fig-int width=62%}
+![FD001 test engines sorted by true RUL: LightGBM predictions with CQR 90% intervals. The upper edge stays near the 125-cycle cap for almost every engine, while the lower edge tracks the truth for engines close to failure, so the band is informative as a lower bound, the side that maintenance decisions use.](figures/intervals_FD001.png){#fig-int width=62%}
 
 ## From predictions to maintenance decisions
 
